@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>BSCS Quiz — Popup UI</title>
+
+    <style>
+      :root {
+        --blue: #4a90e2;
+        --purple: #764ba2;
+        --orange: #ff7e5f;
+        --glass: rgba(255, 255, 255, 0.08);
+        --white-10: rgba(255, 255, 255, 0.1);
+      }
+
+      /* Page background */
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        font-family: Inter, "Segoe UI", Roboto, system-ui, -apple-system,
+          sans-serif;
+        background: linear-gradient(
+          135deg,
+          #0f172a 0%,
+          #081129 30%,
+          #29234b 65%
+        );
+        color: #fff;
+      }
+
+      /* Main small card */
+      .card {
+        width: min(820px, 96%);
+        max-width: 820px;
+        padding: 28px;
+        border-radius: 18px;
+        background: linear-gradient(
+          180deg,
+          rgba(255, 255, 255, 0.04),
+          rgba(255, 255, 255, 0.02)
+        );
+        box-shadow: 0 10px 40px rgba(10, 10, 20, 0.6);
+        border: 1px solid var(--white-10);
+        text-align: center;
+        backdrop-filter: blur(6px);
+      }
+      .title {
+        font-size: 1.9rem;
+        margin: 6px 0 18px;
+        letter-spacing: -0.02em;
+        font-weight: 700;
+        text-shadow: 0 3px 18px rgba(0, 0, 0, 0.45);
+      }
+      .subtitle {
+        margin-bottom: 18px;
+        opacity: 0.9;
+        font-weight: 600;
+        color: rgba(255, 255, 255, 0.85);
+      }
+
+      /* Primary action */
+      .actions {
+        display: flex;
+        gap: 16px;
+        justify-content: center;
+        align-items: center;
+        margin-top: 6px;
+      }
+      .btn {
+        padding: 12px 20px;
+        border-radius: 999px;
+        font-weight: 700;
+        border: none;
+        cursor: pointer;
+        min-width: 150px;
+        transition: transform 0.18s ease, box-shadow 0.18s ease,
+          opacity 0.18s ease;
+        user-select: none;
+      }
+      .btn:active {
+        transform: translateY(1px);
+      }
+      .btn-primary {
+        background: linear-gradient(135deg, var(--blue), var(--purple));
+        box-shadow: 0 10px 30px rgba(74, 144, 226, 0.14),
+          0 3px 6px rgba(118, 75, 162, 0.08);
+        color: #fff;
+      }
+      .btn-muted {
+        background: transparent;
+        color: var(--orange);
+        border: 2px solid rgba(255, 255, 255, 0.06);
+      }
+
+      /* Overlay + popup */
+      .overlay {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background: rgba(8, 10, 20, 0.6);
+        backdrop-filter: blur(4px) saturate(120%);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.25s ease;
+        z-index: 1200;
+      }
+      .overlay.active {
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      .popup {
+        width: min(760px, 94%);
+        max-width: 760px;
+        border-radius: 18px;
+        background: linear-gradient(
+          135deg,
+          rgba(255, 255, 255, 0.03),
+          rgba(255, 255, 255, 0.02)
+        );
+        padding: 20px;
+        box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+        border: 1px solid rgba(255, 255, 255, 0.06);
+        transform: translateY(8px) scale(0.98);
+        transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1),
+          box-shadow 0.25s ease;
+        position: relative;
+        overflow: visible;
+      }
+
+      /* decorative gradient stripe + glow */
+      .popup::before {
+        content: "";
+        position: absolute;
+        inset: -2px;
+        border-radius: 20px;
+        z-index: -1;
+        background: linear-gradient(
+          90deg,
+          var(--blue),
+          var(--purple),
+          var(--orange)
+        );
+        filter: blur(10px);
+        opacity: 0.9;
+        transform: scale(0.98);
+        transition: transform 0.28s ease, opacity 0.25s ease;
+      }
+
+      .overlay.active .popup {
+        transform: translateY(0) scale(1);
+        box-shadow: 0 40px 110px rgba(0, 0, 0, 0.7);
+      }
+
+      /* content layout inside popup */
+      .popup-inner {
+        padding: 22px;
+        border-radius: 14px;
+        background: linear-gradient(
+          180deg,
+          rgba(255, 255, 255, 0.02),
+          rgba(255, 255, 255, 0.01)
+        );
+        border: 1px solid rgba(255, 255, 255, 0.03);
+      }
+
+      .q-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 12px;
+      }
+      .q-title {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+      }
+      .badge {
+        width: 44px;
+        height: 44px;
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+        font-weight: 800;
+        background: linear-gradient(180deg, var(--blue), var(--purple));
+        color: #fff;
+        font-size: 1.05rem;
+        box-shadow: 0 8px 20px rgba(74, 144, 226, 0.18);
+      }
+
+      .questionText {
+        font-size: 1.25rem;
+        line-height: 1.45;
+        font-weight: 700;
+        text-align: left;
+        color: #fff;
+        margin: 8px 0 16px;
+        min-height: 56px;
+      }
+
+      /* answer collapsible */
+      .answerWrap {
+        overflow: hidden;
+        max-height: 0;
+        opacity: 0;
+        transition: max-height 0.5s cubic-bezier(0.2, 0.9, 0.3, 1),
+          opacity 0.45s ease, transform 0.45s ease;
+        transform: translateY(6px) scale(0.995);
+        border-radius: 12px;
+        margin-top: 8px;
+      }
+      .answerWrap.visible {
+        max-height: 460px; /* generous max */
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+
+      .answerCard {
+        padding: 16px;
+        border-radius: 12px;
+        background: linear-gradient(
+          180deg,
+          rgba(255, 255, 255, 0.02),
+          rgba(255, 255, 255, 0.01)
+        );
+        border: 1px solid rgba(255, 255, 255, 0.04);
+        color: #fff;
+        font-size: 1rem;
+        line-height: 1.6;
+      }
+
+      .popup-controls {
+        display: flex;
+        gap: 10px;
+        justify-content: flex-end;
+        margin-top: 14px;
+        align-items: center;
+      }
+
+      .small {
+        padding: 8px 12px;
+        min-width: 120px;
+        font-weight: 700;
+        border-radius: 999px;
+      }
+
+      /* Close icon */
+      .close-link {
+        background: transparent;
+        border: none;
+        color: rgba(255, 255, 255, 0.85);
+        font-weight: 700;
+        font-size: 0.95rem;
+        cursor: pointer;
+        padding: 6px 10px;
+        border-radius: 8px;
+      }
+      .close-link:hover {
+        background: rgba(255, 255, 255, 0.03);
+      }
+
+      /* Responsive tweaks */
+      @media (max-width: 520px) {
+        .questionText {
+          font-size: 1.05rem;
+        }
+        .popup {
+          padding: 14px;
+        }
+        .popup-inner {
+          padding: 14px;
+        }
+        .badge {
+          width: 40px;
+          height: 40px;
+          font-size: 0.95rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card" aria-hidden="false">
+      <div class="title">BSCS Quiz — Popup</div>
+      <div class="subtitle">
+        Click below to open a colorful popup that expands to show the answer.
+      </div>
+
+      <div class="actions">
+        <button id="btnShow" class="btn btn-primary" aria-haspopup="dialog">
+          Show Question
+        </button>
+        <button
+          id="btnRandom"
+          class="btn btn-muted"
+          title="Pick another question without opening popup"
+        >
+          Pick Random
+        </button>
+      </div>
+    </div>
+
+    <!-- overlay + single popup -->
+    <div
+      id="overlay"
+      class="overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-hidden="true"
+    >
+      <div
+        class="popup"
+        role="document"
+        aria-labelledby="popupTitle"
+        aria-describedby="popupDesc"
+      >
+        <div class="popup-inner">
+          <div class="q-head">
+            <div class="q-title">
+              <div class="badge">Q</div>
+              <div>
+                <div
+                  id="popupTitle"
+                  style="font-weight: 800; font-size: 1.05rem"
+                >
+                  Question
+                </div>
+                <div id="popupDesc" style="font-size: 0.86rem; opacity: 0.9">
+                  Read the question then reveal the answer below.
+                </div>
+              </div>
+            </div>
+
+            <div style="display: flex; gap: 8px; align-items: center">
+              <button
+                id="nextBtn"
+                class="small btn btn-primary"
+                title="Next question"
+              >
+                Next
+              </button>
+              <button id="closeBtn" class="close-link" aria-label="Close popup">
+                Close ✕
+              </button>
+            </div>
+          </div>
+
+          <div id="questionText" class="questionText">
+            No question yet — press <strong>Show Question</strong>.
+          </div>
+
+          <div
+            style="
+              display: flex;
+              gap: 12px;
+              align-items: center;
+              margin-bottom: 6px;
+            "
+          >
+            <button id="revealBtn" class="btn btn-primary small" disabled>
+              Show Answer
+            </button>
+            <button
+              id="shareBtn"
+              class="btn btn-muted small"
+              title="Copy Question+Answer"
+            >
+              Copy Q&A
+            </button>
+          </div>
+
+          <!-- collapsible answer area -->
+          <div id="answerWrap" class="answerWrap" aria-hidden="true">
+            <div class="answerCard">
+              <strong>Answer</strong>
+              <div id="answerText" style="margin-top: 8px">
+                (Answer will appear here)
+              </div>
+            </div>
+          </div>
+
+          <div class="popup-controls" aria-hidden="true">
+            <!-- extra space for keyboard focus items -->
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // Wrap logic after DOM ready
+      document.addEventListener("DOMContentLoaded", () => {
+        const quizData = [
+          {
+            question: "What is a web server and how does it work?",
+            answer:
+              "A web server is software and hardware that delivers web pages to users' browsers via HTTP/HTTPS. It listens for requests from browsers, processes them, and sends back the requested HTML, CSS, JS, or other files.",
+          },
+
+          {
+            question: "How does a web browser work?",
+            answer:
+              "A web browser sends requests to web servers for resources. Once received, it interprets the HTML, CSS, and JavaScript to render and display web pages to users.",
+          },
+
+          {
+            question:
+              "What is the purpose of a JavaScript extension in a browser?",
+            answer:
+              "JavaScript extensions extend browser functionality by running scripts on web pages to add features, automate tasks, or enhance user experience.",
+          },
+
+          {
+            question: "What is Node.js and what is its purpose?",
+            answer:
+              "Node.js is a runtime environment that allows running JavaScript outside the browser, typically on servers. It is used to build scalable server-side applications.",
+          },
+          {
+            question: "Name some popular front-end frameworks and their uses.",
+            answer:
+              "React, Angular, and Vue.js are popular front-end frameworks used to build interactive and dynamic user interfaces efficiently.",
+          },
+
+          {
+            question: "What is DNS and why is it important?",
+            answer:
+              "DNS (Domain Name System) translates human-readable domain names into IP addresses that computers use to locate servers on the internet.",
+          },
+
+          {
+            question: "What is the difference between HTTP and HTTPS?",
+            answer:
+              "HTTP is an unsecured protocol for transmitting data, while HTTPS encrypts data using SSL/TLS to provide secure communication over the web.",
+          },
+          {
+            question: "What is web hosting?",
+            answer:
+              "Web hosting is the service of storing and serving website files on a server connected to the internet, making the site accessible online.",
+          },
+
+          {
+            question: "What is a web server?",
+            answer:
+              "A web server is a software or hardware that serves web content to users over the internet.",
+          },
+          {
+            question: "What is a database?",
+            answer:
+              "A database is an organized collection of data that can be easily accessed, managed, and updated.",
+          },
+
+          {
+            question: "What is a web application?",
+            answer:
+              "A web application is a software application that runs on a web server and is accessed through a web browser.",
+          },
+
+          {
+            question: "What is localhost?",
+            answer:
+              "Localhost refers to the local machine (your computer) used for testing websites or applications before deploying them live.",
+          },
+
+          {
+            question: "What is GitHub Pages and its purpose?",
+            answer:
+              "GitHub Pages is a free hosting service by GitHub to publish static websites directly from a GitHub repository.",
+          },
+
+          {
+            question: "What is a static website?",
+            answer:
+              "A static website is a type of website that delivers the same content to every user, typically consisting of fixed HTML, CSS, and JavaScript files.",
+          },
+
+          {
+            question: "What is a repository in Git/GitHub?",
+            answer:
+              "A repository is a storage space for project files, including code and history of changes, managed via Git version control.",
+          },
+
+          {
+            question: "What are the benefits of using a repository system?",
+            answer:
+              "Benefits include version control, collaboration, backup, and easier project management.",
+          },
+
+          {
+            question: "What is SDLC and its phases?",
+            answer:
+              "SDLC is a process for planning, creating, testing, and deploying software. Its phases are: Requirement Analysis, Design, Implementation, Testing, Deployment, and Maintenance.",
+          },
+
+          {
+            question: "What is the purpose of HTML?",
+            answer:
+              "HTML (HyperText Markup Language) is used to create the structure and content of web pages.",
+          },
+
+          {
+            question: "What is HTML used for?",
+            answer:
+              "HTML structures web content by defining elements like headings, paragraphs, images, links, etc.",
+          },
+
+          {
+            question: "What is the purpose of CSS?",
+            answer:
+              "CSS (Cascading Style Sheets) is used to control the presentation and layout of web pages, allowing separation of content from design.",
+          },
+
+          {
+            question: "What role does CSS play?",
+            answer:
+              "CSS styles the HTML elements, controlling layout, colors, fonts, and responsiveness.",
+          },
+          {
+            question: "What is JavaScript’s function in web development?",
+            answer:
+              "JavaScript adds interactivity and dynamic behavior to web pages.",
+          },
+          {
+            question: "What is Bootstrap?",
+            answer:
+              "Bootstrap is a popular CSS framework that provides ready-to-use design templates and responsive grid system for faster UI development.",
+          },
+
+          {
+            question: "What is a software framework?",
+            answer:
+              "A framework provides a structure and reusable components to help build applications more efficiently.",
+          },
+          {
+            question: "Explain software architecture.",
+            answer:
+              "Software architecture is the fundamental structure of a software system. It defines how components are organized, how they interact, and the overall design principles used to build and evolve the system efficiently.",
+          },
+
+          {
+            question: "Name some common software design patterns.",
+            answer:
+              "Singleton, Observer, Factory, Strategy, and Decorator are popular design patterns.",
+          },
+          {
+            question: "What is an IP address?",
+            answer:
+              "An IP address (Internet Protocol address) is a unique numerical identifier assigned to each device connected to a network. It allows devices to locate and communicate with each other over the internet or a local network.",
+          },
+          {
+            question: "What is a domain name?",
+            answer:
+              "A domain name is a human-readable address (like example.com) that maps to an IP address, making it easier to access websites.",
+          },
+
+          {
+            question: "What are Bootstrap templates?",
+            answer:
+              "Pre-designed webpage layouts using Bootstrap's CSS and JS components that can be customized and reused.",
+          },
+        ];
+
+        // Elements
+        const overlay = document.getElementById("overlay");
+        const popup = overlay.querySelector(".popup");
+        const btnShow = document.getElementById("btnShow");
+        const btnRandom = document.getElementById("btnRandom");
+        const closeBtn = document.getElementById("closeBtn");
+        const nextBtn = document.getElementById("nextBtn");
+        const revealBtn = document.getElementById("revealBtn");
+        const shareBtn = document.getElementById("shareBtn");
+        const questionText = document.getElementById("questionText");
+        const answerWrap = document.getElementById("answerWrap");
+        const answerText = document.getElementById("answerText");
+
+        let currentIndex = null;
+        let lastIndex = null;
+        let lastActiveElement = null;
+
+        function randomIndex() {
+          if (quizData.length === 0) return null;
+          if (quizData.length === 1) return 0;
+          let idx;
+          do {
+            idx = Math.floor(Math.random() * quizData.length);
+          } while (idx === lastIndex);
+          lastIndex = idx;
+          return idx;
+        }
+
+        function openPopup() {
+          lastActiveElement = document.activeElement;
+          overlay.classList.add("active");
+          overlay.setAttribute("aria-hidden", "false");
+          // focus first focusable button inside popup
+          setTimeout(() => closeBtn.focus(), 180);
+          // disable page scroll
+          document.documentElement.style.overflow = "hidden";
+        }
+        function closePopup() {
+          overlay.classList.remove("active");
+          overlay.setAttribute("aria-hidden", "true");
+          // reset answer state
+          answerWrap.classList.remove("visible");
+          answerWrap.setAttribute("aria-hidden", "true");
+          revealBtn.disabled = true;
+          // restore focus
+          if (lastActiveElement) lastActiveElement.focus();
+          document.documentElement.style.overflow = "";
+        }
+
+        function showQuestion(index) {
+          currentIndex = typeof index === "number" ? index : randomIndex();
+          if (currentIndex === null) return;
+          const q = quizData[currentIndex];
+          questionText.textContent = q.question;
+          // hide previous answer
+          answerWrap.classList.remove("visible");
+          answerWrap.setAttribute("aria-hidden", "true");
+          answerText.textContent = "";
+          revealBtn.disabled = false;
+          // open popup if not already
+          openPopup();
+        }
+
+        function showAnswer() {
+          if (currentIndex === null) return;
+          answerText.textContent = quizData[currentIndex].answer;
+          answerWrap.classList.add("visible");
+          answerWrap.setAttribute("aria-hidden", "false");
+          revealBtn.disabled = true;
+
+          // add a small pop/scale to popup to emphasize expand
+          popup.style.transform = "translateY(0) scale(1.01)";
+          setTimeout(() => (popup.style.transform = ""), 220);
+        }
+
+        // button events
+        btnShow.addEventListener("click", () => {
+          showQuestion();
+        });
+        btnRandom.addEventListener("click", () => {
+          // pick a random question but don't open popup
+          const idx = randomIndex();
+          if (idx === null) return;
+          questionText.textContent = quizData[idx].question;
+          answerText.textContent = "";
+          currentIndex = idx;
+          revealBtn.disabled = false;
+          // briefly highlight the card to indicate selection
+          document
+            .querySelector(".card")
+            .animate(
+              [
+                { boxShadow: "0 10px 40px rgba(10,10,20,0.6)" },
+                { boxShadow: "0 18px 60px rgba(74,144,226,0.12)" },
+              ],
+              { duration: 300, direction: "alternate" }
+            );
+        });
+
+        closeBtn.addEventListener("click", closePopup);
+        nextBtn.addEventListener("click", () => {
+          showQuestion();
+        });
+        revealBtn.addEventListener("click", showAnswer);
+
+        // copy functionality
+        shareBtn.addEventListener("click", async () => {
+          if (currentIndex === null) return;
+          const txt = `Q: ${quizData[currentIndex].question}\nA: ${quizData[currentIndex].answer}`;
+          try {
+            await navigator.clipboard.writeText(txt);
+            shareBtn.textContent = "Copied ✓";
+            setTimeout(() => (shareBtn.textContent = "Copy Q&A"), 1600);
+          } catch (e) {
+            shareBtn.textContent = "Copy failed";
+            setTimeout(() => (shareBtn.textContent = "Copy Q&A"), 1600);
+          }
+        });
+
+        // overlay click to close if clicked outside popup
+        overlay.addEventListener("pointerdown", (ev) => {
+          if (ev.target === overlay) closePopup();
+        });
+
+        // keyboard: Esc to close, Tab trapping basic
+        document.addEventListener("keydown", (ev) => {
+          if (overlay.classList.contains("active")) {
+            if (ev.key === "Escape") {
+              ev.preventDefault();
+              closePopup();
+            }
+            // simple tab trap: cycle between revealBtn, nextBtn, closeBtn, shareBtn
+            if (ev.key === "Tab") {
+              const focusables = [revealBtn, nextBtn, shareBtn, closeBtn];
+              const idx = focusables.indexOf(document.activeElement);
+              if (ev.shiftKey) {
+                // move left
+                const ni = idx > 0 ? idx - 1 : focusables.length - 1;
+                focusables[ni].focus();
+                ev.preventDefault();
+              } else {
+                const ni =
+                  idx >= 0 && idx < focusables.length - 1 ? idx + 1 : 0;
+                focusables[ni].focus();
+                ev.preventDefault();
+              }
+            }
+          }
+        });
+
+        // usability: start with a random question loaded (but not opened)
+        (function preloadRandom() {
+          const idx = randomIndex();
+          if (idx === null) return;
+          questionText.textContent = quizData[idx].question;
+          currentIndex = idx;
+          revealBtn.disabled = false;
+        })();
+      }); // DOMContentLoaded
+    </script>
+  </body>
+</html>
